@@ -2,6 +2,7 @@ import { adicionar, alterar, buscarPorId, listar, listarPaginado } from "./crud"
 import { alterarCompra, removerCompra } from "./alterarCompra";
 import { calcularConsumo, somarConsumo } from "./consumo";
 import { alocarConsumoPorLotes } from "./lotes";
+import { carregarItensRegistro, editarItensRegistro } from "./editarItensRegistro";
 import { removerRegistro } from "./removerRegistro";
 import { removerMaterial, visualizarRemocaoMaterial } from "./removerMaterial";
 import { carregarDetalhesRegistro } from "./detalhesRegistro";
@@ -12,6 +13,8 @@ export const servicosEstoque = {
     alterarCompra,
     removerCompra,
     carregarDetalhesRegistro,
+    carregarItensRegistro,
+    editarItensRegistro,
     removerRegistro,
     removerMaterial,
     visualizarRemocaoMaterial,

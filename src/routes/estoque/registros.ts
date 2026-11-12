@@ -97,6 +97,16 @@ async function reporConsumo(consumo: { material: string; quantidade: number }[])
 }
 
 export function registrarRegistros(router: Router) {
+    router.get("/registros/:id/materiais", tratar(async (req, res) => {
+        const dados = await servicosEstoque.carregarItensRegistro(String(req.params.id ?? ""));
+        return responderSucesso(res, dados);
+    }));
+
+    router.patch("/registros/:id/materiais", tratar(async (req, res) => {
+        const dados = await servicosEstoque.editarItensRegistro(String(req.params.id ?? ""), req.body ?? {});
+        return responderSucesso(res, dados);
+    }));
+
     router.get("/registros/:id/detalhes", tratar(async (req, res) => {
         const dados = await servicosEstoque.carregarDetalhesRegistro(String(req.params.id ?? ""));
         return responderSucesso(res, dados);

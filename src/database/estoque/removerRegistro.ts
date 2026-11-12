@@ -1,11 +1,10 @@
 import { idTabela, listar } from "./crud";
 import { dependenciasEstoque } from "./deps";
 import { ErroCompensacaoPendente, ErroNaoEncontrado, ErroOperacaoNaoConcluida, ErroValidacao } from "./erros";
+import { executarOperacaoRegistro } from "./operacoesRegistro";
 import { comRetry } from "./transacao";
 
 type Alteracao = { tabela: string; id: string; antes: Record<string, unknown>; depois: Record<string, unknown> };
-const filas = new Map<string, Promise<unknown>>();
-const pendentes = new Set<string>();
 const normalizarId = (id: string) => id.replaceAll("-", "").toLowerCase();
 
 async function prepararRemocao(id: string): Promise<Alteracao[]> {
@@ -45,8 +44,6 @@ async function prepararRemocao(id: string): Promise<Alteracao[]> {
 }
 
 async function executarRemocao(id: string, databaseId: string) {
-    const chave = `${databaseId}:${normalizarId(id)}`;
-    if (pendentes.has(chave)) throw new ErroCompensacaoPendente([{ tabela: "registros", id }]);
     const pagina = await dependenciasEstoque.chamarNotionAPI(`pages/${id}`, "GET", undefined, { permitir404: true });
     if (!pagina || normalizarId(String(pagina.parent?.database_id ?? "")) !== normalizarId(databaseId)) {
         throw new ErroNaoEncontrado("Registro não encontrado nesta clínica.");
@@ -71,7 +68,6 @@ async function executarRemocao(id: string, databaseId: string) {
             }
         }
         if (falhas.length) {
-            pendentes.add(chave);
             throw new ErroCompensacaoPendente(falhas, "A remoção falhou e precisa de revisão do estoque antes de tentar novamente.");
         }
         throw new ErroOperacaoNaoConcluida("Não foi possível remover o registro. As alterações foram revertidas.");
@@ -81,10 +77,5 @@ async function executarRemocao(id: string, databaseId: string) {
 export async function removerRegistro(id: string) {
     if (!/^[a-f\d]{8}-?(?:[a-f\d]{4}-?){3}[a-f\d]{12}$/i.test(id)) throw new ErroValidacao("Registro inválido.");
     const databaseId = await idTabela("registros");
-    // Serializa exclusões da mesma clínica nesta instância, inclusive cliques repetidos.
-    const anterior = filas.get(databaseId) ?? Promise.resolve();
-    const atual = anterior.catch(() => undefined).then(() => executarRemocao(id, databaseId));
-    filas.set(databaseId, atual);
-    try { return await atual; }
-    finally { if (filas.get(databaseId) === atual) filas.delete(databaseId); }
+    return executarOperacaoRegistro(databaseId, id, () => executarRemocao(id, databaseId));
 }
