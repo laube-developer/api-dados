@@ -241,3 +241,15 @@ export interface VerificacaoNpsPaciente {
     paciente_id: string;
     avaliacao_valida: boolean;
 }
+
+/** Contrato de coleta independente do provedor; a interface formata datas e moeda. */
+export interface ColetaConsumoMedico {
+    registros: (Record<string, unknown> & { id: string })[];
+    materiais: (Record<string, unknown> & { id: string })[];
+    kits: (Record<string, unknown> & { id: string })[];
+    referencias: Record<string, Record<string, unknown> & { id: string }>;
+}
+export type EstadoConsumoMedico =
+    | { status: "processando" }
+    | { status: "pronto"; dados: ColetaConsumoMedico }
+    | { status: "erro"; erro: string };

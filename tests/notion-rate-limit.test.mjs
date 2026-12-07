@@ -9,6 +9,7 @@ import ts from "typescript";
 function preparar(responder) {
     let agora = 0;
     const chamadas = [];
+    let invalidacoes = 0;
     const exports = {};
     const fonte = readFileSync(new URL("../src/database/notion.ts", import.meta.url), "utf8");
     const codigo = ts.transpileModule(fonte, { compilerOptions: {
@@ -24,12 +25,13 @@ function preparar(responder) {
             return responder(chamadas.length, url, init);
         },
         require(nome) {
+            if (nome === "./estoque/cacheRelatorio") return { invalidarLeiturasRelatorio: async () => { invalidacoes++; } };
             if (nome === "node:async_hooks") return { AsyncLocalStorage };
             if (nome === "./redisCache.js") return { comCache: () => { throw new Error("Cache inesperado"); } };
             throw new Error(`Dependência inesperada: ${nome}`);
         },
     });
-    return { chamar: exports.chamarNotionAPI, chamadas };
+    return { chamar: exports.chamarNotionAPI, chamadas, invalidacoes: () => invalidacoes };
 }
 const sucesso = () => Response.json({ id: "ok" });
 const limitado = (segundos = "2") => Response.json({ code: "rate_limited" }, {
@@ -107,4 +109,16 @@ test("falha de rede não bloqueia fila nem repete escrita; permitir404 preservad
     assert.equal(resultados[0].status, "rejected");
     assert.equal(resultados[1].value, null);
     assert.equal(h.chamadas.length, 2);
+});
+
+test("leituras não invalidam cache; escritas invalidam antes/depois mesmo com falha", async () => {
+    const h = preparar(sucesso);
+    await h.chamar("pages/a");
+    await h.chamar("databases/db/query", "POST", {});
+    assert.equal(h.invalidacoes(), 0);
+    await h.chamar("pages/a", "PATCH", {});
+    assert.equal(h.invalidacoes(), 2);
+    const erro = preparar(() => { throw new Error("rede"); });
+    await assert.rejects(erro.chamar("pages", "POST", {}));
+    assert.equal(erro.invalidacoes(), 2);
 });

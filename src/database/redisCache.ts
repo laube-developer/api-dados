@@ -37,7 +37,7 @@ function urlRedis(): string {
     }
 }
 
-async function obterCliente(): Promise<RedisClientType | null> {
+export async function obterCliente(): Promise<RedisClientType | null> {
     if (client?.isOpen) {
         return client;
     }

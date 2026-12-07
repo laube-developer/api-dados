@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { comCache } from "./redisCache.js";
+import { invalidarLeiturasRelatorio } from "./estoque/cacheRelatorio";
 
 const NOTION_API_TOKEN = process.env.NOTION_API_TOKEN || "";
 const NOTION_DATABASE_PAGE_ID = process.env.NOTION_DATABASE_PAGE_ID || "";
@@ -51,9 +52,12 @@ export async function chamarNotionAPI(
     let liberar!: () => void;
     filaNotion = new Promise<void>(resolve => { liberar = resolve; });
     await anterior;
+    const escrita = método !== "GET" && !/^(?:databases|data_sources)\/[^/]+\/query$/.test(endpoint);
     try {
+        if (escrita) await invalidarLeiturasRelatorio();
         return await executarChamadaNotion(endpoint, método, corpo, opcoes);
     } finally {
+        if (escrita) await invalidarLeiturasRelatorio();
         liberar();
     }
 }

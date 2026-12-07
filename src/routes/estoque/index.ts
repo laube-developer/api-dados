@@ -1,4 +1,7 @@
 import express from "express";
+import { consultarConsumoMedico } from "../../database/estoque/relatorioConsumoMedico";
+import { tratar } from "./errosHttp";
+import { responderSucesso } from "../../utils/respostas";
 import { runWithEstoqueTenant } from "../../database/config/estoque/estoqueTenant";
 import { ErroValidacaoClinica } from "../../database/config/clinicas/buscarClinica";
 import { runWithBaseDeDadosId } from "../../database/notion";
@@ -50,6 +53,12 @@ estoqueRouter.use(async (req, res, next) => {
         next(error);
     }
 });
+
+estoqueRouter.get("/relatorios/consumo-medico", tratar(async (req, res) => {
+    const resultado = await consultarConsumoMedico(String(req.query.medico ?? ""), Number(req.query.ano), Number(req.query.mes));
+    res.setHeader("Cache-Control", "private, no-store");
+    return responderSucesso(res, resultado, resultado.status === "processando" ? 202 : 200);
+}));
 
 for (const recurso of RECURSOS) {
     criarRotasRecurso(estoqueRouter, recurso);
