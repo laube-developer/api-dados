@@ -6,6 +6,36 @@ const NOTION_DATABASE_PAGE_ID = process.env.NOTION_DATABASE_PAGE_ID || "";
 
 const baseDeDadosStore = new AsyncLocalStorage<{ pageId: string }>();
 
+// Todas as chamadas deste processo compartilham o mesmo token e orçamento.
+let filaNotion: Promise<void> = Promise.resolve();
+let proximaChamadaEm = 0;
+const INTERVALO_NOTION_MS = 350;
+const MAX_TENTATIVAS = 5;
+
+async function fetchNotion(url: string, init: RequestInit): Promise<Response> {
+    for (let tentativa = 0; ; tentativa++) {
+        while (Date.now() < proximaChamadaEm) {
+            await new Promise(resolve => setTimeout(resolve, Math.min(proximaChamadaEm - Date.now(), 60_000)));
+        }
+        proximaChamadaEm = Date.now() + INTERVALO_NOTION_MS;
+        const resposta = await fetch(url, init);
+        if (resposta.status !== 429 && resposta.status !== 529) return resposta;
+
+        const erro = await resposta.clone().json().catch(() => null);
+        if (erro?.additional_data?.rate_limit_reason === "public_api_request_blocked") return resposta;
+        const bruto = resposta.headers.get("Retry-After") ?? erro?.additional_data?.retry_after;
+        const segundos = bruto == null || bruto === "" ? NaN : Number(bruto);
+        const espera = Number.isFinite(segundos) && segundos >= 0
+            ? segundos * 1000
+            : Math.min(2 ** tentativa * 1000, 30_000) + Math.random() * 250;
+        proximaChamadaEm = Math.max(proximaChamadaEm, Date.now() + espera);
+        // Não repetir escritas em caso de sobrecarga: a gravação pode ter ocorrido.
+        const leitura = init.method === "GET" || /\/(?:databases|data_sources)\/[^/]+\/query$/.test(url);
+        if (tentativa + 1 >= MAX_TENTATIVAS || (resposta.status === 529 && !leitura)) return resposta;
+        await resposta.body?.cancel();
+    }
+}
+
 export function runWithBaseDeDadosId<T>(pageId: string, fn: () => T): T {
     return baseDeDadosStore.run({ pageId }, fn);
 }
@@ -17,12 +47,29 @@ export async function chamarNotionAPI(
     corpo?: any,
     opcoes?: { permitir404?: boolean }
 ) {
+    const anterior = filaNotion;
+    let liberar!: () => void;
+    filaNotion = new Promise<void>(resolve => { liberar = resolve; });
+    await anterior;
+    try {
+        return await executarChamadaNotion(endpoint, método, corpo, opcoes);
+    } finally {
+        liberar();
+    }
+}
+
+async function executarChamadaNotion(
+    endpoint: string,
+    método: string,
+    corpo?: any,
+    opcoes?: { permitir404?: boolean }
+) {
     const url = `${process.env.NOTION_API_URL}/${endpoint}`;
     const inicio = Date.now();
 
     let resposta: Response;
     try {
-        resposta = await fetch(url, {
+        resposta = await fetchNotion(url, {
             method: método,
             headers: {
                 "Authorization": `Bearer ${NOTION_API_TOKEN}`,
