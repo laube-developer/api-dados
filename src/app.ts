@@ -1,3 +1,4 @@
+import { rotasAdminCrons } from "./routes/adminCrons";
 import express from "express";
 import { runWithBaseDeDadosId } from "./database/notion";
 import { buscarClinicaPorId } from "./database/config/clinicas/buscarClinica";
@@ -11,6 +12,7 @@ export function criarApp() {
 
     app.use(express.json());
     app.use(bearerAuth);
+    app.use(rotasAdminCrons);
     app.use(async (req: express.Request, res: express.Response, next: express.NextFunction) => {
         try {
             const baseId = String(req.headers["x-base-de-dados-id"] ?? "").trim();

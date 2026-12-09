@@ -253,3 +253,32 @@ export type EstadoConsumoMedico =
     | { status: "processando" }
     | { status: "pronto"; dados: ColetaConsumoMedico }
     | { status: "erro"; erro: string };
+
+export interface ConfirmacaoIndependenteTable {
+    id: string;
+    name: string;
+    clinicaId: string;
+    integracao: string;
+    cron: string;
+    tipo_antecedencia: string;
+    antecedencia: number | null;
+    tipo_dia: string;
+    unidades: string;
+    medicos: string;
+    ativo: boolean;
+    webhook: string;
+    onConfirmarWebhook: string;
+}
+
+/** Contrato da edição administrativa dos agendamentos cron. */
+export type TipoCronAdmin = "confirmacoes" | "independentes" | "medicos" | "finalizadas";
+export type ValorCronAdmin = string | number | boolean | null;
+export type ColunaCronAdmin = {
+    chave: string; titulo: string; tipo: "texto" | "numero" | "booleano" | "opcao" | "relacao";
+    opcoes?: { valor: string; titulo: string }[];
+};
+export type LinhaCronAdmin = { id: string; valores: Record<string, ValorCronAdmin> };
+export type TabelaCronAdmin = { tipo: TipoCronAdmin; colunas: ColunaCronAdmin[]; linhas: LinhaCronAdmin[] };
+export type AlteracaoCronAdmin = { id: string; campos: Record<string, ValorCronAdmin> };
+export type ResultadoGravacaoCronAdmin = { salvas: string[]; erros: { id: string; erro: string }[] };
+export type ResultadoSalvarCronAdmin = ResultadoGravacaoCronAdmin & { recarregado: boolean; erroRecarga?: string };

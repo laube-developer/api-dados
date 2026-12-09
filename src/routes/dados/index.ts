@@ -1,3 +1,4 @@
+import { buscarTableConfirmacoesIndependentes } from "../../database/config/cron/buscarTableConfirmacoesIndependentes.js";
 import express from "express";
 import { LogClass } from "../../utils/log.js";
 import { buscarConvenios } from "../../database/convenios/buscarConvenios.js";
@@ -97,6 +98,7 @@ export const dependenciasDados = {
     atualizarAgendas,
     reverterSincronizacao,
     buscarTableCron,
+    buscarTableConfirmacoesIndependentes,
     buscarTableCronMedicos,
     buscarTableCronConsultasFinalizadas,
     listarClinicas,
@@ -527,6 +529,14 @@ rotasDados.post("/reverterSincronizacao", async (req: express.Request, res: expr
 
         const mensagem = error instanceof Error ? error.message : "Erro ao reverter sincronização";
         return responderErro(res, mensagem);
+    }
+});
+
+rotasDados.get("/buscarTableConfirmacoesIndependentes", async (_req: express.Request, res: express.Response) => {
+    try {
+        return responderSucesso(res, await dependenciasDados.buscarTableConfirmacoesIndependentes());
+    } catch {
+        return res.status(500).json({ sucesso: false, erro: "Erro ao buscar confirmações independentes" });
     }
 });
 
